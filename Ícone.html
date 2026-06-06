@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>DevBrand Studio | Fixed 4K & 512px</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+    <style>
+        :root { --primary: #00d1ff; --bg: #0a0a0a; --panel: #161616; }
+        body { background: var(--bg); color: #e0e0e0; font-family: 'Inter', sans-serif; margin: 0; display: flex; height: 100vh; overflow: hidden; }
+        .sidebar { width: 320px; background: var(--panel); border-right: 1px solid #333; padding: 25px; display: flex; flex-direction: column; gap: 20px; z-index: 10; overflow-y: auto; }
+        .viewport { flex: 1; position: relative; display: flex; align-items: center; justify-content: center; background: #000; padding: 20px; }
+        .img-container { width: 100%; height: 100%; max-height: 85vh; }
+        img { max-width: 100%; display: block; }
+        h1 { font-size: 16px; color: var(--primary); text-transform: uppercase; letter-spacing: 2px; margin: 0; }
+        .group { display: flex; flex-direction: column; gap: 8px; }
+        label { font-size: 10px; color: #666; text-transform: uppercase; font-weight: bold; }
+        button { background: #222; color: white; border: 1px solid #444; padding: 12px; cursor: pointer; border-radius: 6px; transition: 0.3s; font-weight: 600; }
+        button:hover { border-color: var(--primary); }
+        button.active { background: var(--primary); color: #000; border: none; }
+        button.download { background: #00ff88; color: #000; margin-top: auto; border: none; font-size: 14px; }
+        button.download:disabled { background: #333; color: #666; cursor: not-allowed; }
+        .res-display { font-family: monospace; color: var(--primary); background: #000; padding: 8px; border-radius: 4px; text-align: center; border: 1px solid #333; }
+        
+        /* Estilização básica para o slider de Radius */
+        .range-container { display: flex; align-items: center; gap: 10px; }
+        input[type="range"] { flex: 1; accent-color: var(--primary); cursor: pointer; }
+        .radius-val { font-family: monospace; color: var(--primary); min-width: 45px; text-align: right; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h1>DevBrand Studio</h1>
+    
+    <div class="group">
+        <label>1. Ficheiro</label>
+        <input type="file" id="fileInput" accept="image/*" style="display:none">
+        <button onclick="document.getElementById('fileInput').click()">Abrir Foto</button>
+    </div>
+
+    <div class="group">
+        <label>2. Formato de Saída</label>
+        <button id="modeBanner">Banner (4096 x 2304)</button>
+        <button id="modeIcon" class="active">Ícone (512 x 512)</button>
+    </div>
+
+    <div class="group">
+        <label>3. Resolução Atual</label>
+        <div class="res-display" id="resText">512 x 512 px</div>
+    </div>
+
+    <div class="group">
+        <label>4. Arredondamento (Radius)</label>
+        <div class="range-container">
+            <input type="range" id="radiusInput" min="0" max="250" value="0">
+            <span class="radius-val" id="radiusVal">0px</span>
+        </div>
+    </div>
+
+    <div class="group">
+        <label>5. Controlos</label>
+        <div style="display: flex; gap: 5px;">
+            <button onclick="cropper.rotate(-90)" style="flex: 1;">↺</button>
+            <button onclick="cropper.rotate(90)" style="flex: 1;">↻</button>
+            <button onclick="cropper.reset()" style="flex: 1;">R</button>
+        </div>
+    </div>
+
+    <button class="download" id="btnDownload">Descarregar Mudanças</button>
+</div>
+
+<div class="viewport">
+    <div class="img-container">
+        <img id="image">
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+<script>
+    let cropper;
+    let targetW = 512;
+    let targetH = 512;
+    let cornerRadius = 0; // Nova variável global para o radius
+    
+    const image = document.getElementById('image');
+    const fileInput = document.getElementById('fileInput');
+    const resText = document.getElementById('resText');
+    const btnDownload = document.getElementById('btnDownload');
+    const radiusInput = document.getElementById('radiusInput');
+    const radiusVal = document.getElementById('radiusVal');
+
+    // Listener do Slider de Radius
+    radiusInput.oninput = (e) => {
+        cornerRadius = parseInt(e.target.value);
+        radiusVal.innerText = `${cornerRadius}px`;
+        // Nota: O Cropper.js não altera o preview em tempo real com bordas arredondadas nativamente 
+        // sem hacks pesados de CSS, mas o valor será aplicado com precisão cirúrgica no download.
+    };
+
+    fileInput.onchange = (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                image.src = ev.target.result;
+                if (cropper) cropper.destroy();
+                setTimeout(() => initCropper(targetW / targetH), 100);
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+    function initCropper(ratio) {
+        cropper = new Cropper(image, {
+            aspectRatio: ratio,
+            viewMode: 1,
+            dragMode: 'move',
+            autoCropArea: 0.8,
+            restore: false,
+            guides: true,
+            center: true,
+            highlight: false,
+            cropBoxMovable: true,
+            cropBoxResizable: true,
+            toggleDragModeOnDblclick: false,
+        });
+    }
+
+    document.getElementById('modeBanner').onclick = function() {
+        targetW = 4096; targetH = 2304;
+        updateUI(this, 'modeIcon', "4096 x 2304 px");
+        if (cropper) cropper.setAspectRatio(targetW / targetH);
+    };
+
+    document.getElementById('modeIcon').onclick = function() {
+        targetW = 512; targetH = 512;
+        updateUI(this, 'modeBanner', "512 x 512 px");
+        if (cropper) cropper.setAspectRatio(1);
+    };
+
+    function updateUI(btn, otherId, text) {
+        btn.classList.add('active');
+        document.getElementById(otherId).classList.remove('active');
+        resText.innerText = text;
+    }
+
+    btnDownload.onclick = () => {
+        if (!cropper) return alert("Selecione uma imagem primeiro.");
+
+        btnDownload.innerText = "A processar...";
+        btnDownload.disabled = true;
+
+        // 1. Obtém o canvas bruto do corte original
+        const sourceCanvas = cropper.getCroppedCanvas({
+            width: targetW,
+            height: targetH,
+            imageSmoothingEnabled: true,
+            imageSmoothingQuality: 'high',
+        });
+
+        if (!sourceCanvas) {
+            alert("Erro ao gerar o corte.");
+            resetButton();
+            return;
+        }
+
+        // 2. Criamos um segundo canvas para aplicar a máscara de arredondamento
+        const roundedCanvas = document.createElement('canvas');
+        roundedCanvas.width = targetW;
+        roundedCanvas.height = targetH;
+        const ctx = roundedCanvas.getContext('2d');
+
+        if (cornerRadius > 0) {
+            // Desenha o caminho com os cantos arredondados usando clipping
+            ctx.beginPath();
+            ctx.moveTo(cornerRadius, 0);
+            ctx.lineTo(targetW - cornerRadius, 0);
+            ctx.arcTo(targetW, 0, targetW, cornerRadius, cornerRadius);
+            ctx.lineTo(targetW, targetH - cornerRadius);
+            ctx.arcTo(targetW, targetH, targetW - cornerRadius, targetH, cornerRadius);
+            ctx.lineTo(cornerRadius, targetH);
+            ctx.arcTo(0, targetH, 0, targetH - cornerRadius, cornerRadius);
+            ctx.lineTo(0, cornerRadius);
+            ctx.arcTo(0, 0, cornerRadius, 0, cornerRadius);
+            ctx.closePath();
+            ctx.clip();
+        }
+
+        // Desenha o conteúdo recortado dentro da máscara arredondada
+        ctx.drawImage(sourceCanvas, 0, 0);
+
+        // ATENÇÃO: Se houver radius, o formato OBRIGATORIAMENTE tem de ser PNG para suportar transparência nos cantos.
+        const format = (targetW === 512 || cornerRadius > 0) ? 'image/png' : 'image/jpeg';
+        const quality = (targetW === 512 || cornerRadius > 0) ? 1.0 : 0.9;
+
+        try {
+            roundedCanvas.toBlob((blob) => {
+                if (!blob) {
+                    alert("Erro na conversão da imagem.");
+                    resetButton();
+                    return;
+                }
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                // Extensão dinâmica baseada no formato real de saída
+                const ext = format === 'image/png' ? 'png' : 'jpg';
+                a.download = targetW === 512 ? `icon-${Date.now()}.${ext}` : `banner-${Date.now()}.${ext}`;
+                
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                resetButton();
+            }, format, quality);
+        } catch (err) {
+            console.error(err);
+            alert("Erro ao exportar: " + err.message);
+            resetButton();
+        }
+    };
+
+    function resetButton() {
+        btnDownload.innerText = "Descarregar Mudanças";
+        btnDownload.disabled = false;
+    }
+</script>
+
+</body>
+</html>
